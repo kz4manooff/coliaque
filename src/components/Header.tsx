@@ -70,6 +70,7 @@ export function Header({
     setSigningIn(true);
     try {
       const signedIn = await signInWithGoogle();
+      if (!signedIn) return;
       setMobileOpen(false);
       onNotify?.(`Bienvenue, ${signedIn.displayName || signedIn.email}`);
     } catch (err) {

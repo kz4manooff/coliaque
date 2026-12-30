@@ -10,12 +10,13 @@ interface AdminLoginPageProps {
 }
 
 export function AdminLoginPage({ onBackToSite, onGoToAccount }: AdminLoginPageProps) {
-  const { user, authReady, isAdmin, adminCheckLoading, signInWithGoogle, logout } = useAuth();
+  const { user, authReady, isAdmin, adminCheckLoading, authError, clearAuthError, signInWithGoogle, logout } = useAuth();
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState('');
 
   const handleGoogleLogin = async () => {
     setError('');
+    clearAuthError();
     setSigningIn(true);
     try {
       await signInWithGoogle();
@@ -28,6 +29,8 @@ export function AdminLoginPage({ onBackToSite, onGoToAccount }: AdminLoginPagePr
       setSigningIn(false);
     }
   };
+
+  const displayError = error || authError;
 
   if (!authReady || adminCheckLoading) {
     return (
@@ -132,9 +135,9 @@ export function AdminLoginPage({ onBackToSite, onGoToAccount }: AdminLoginPagePr
             className="w-full"
           />
 
-          {error && (
+          {displayError && (
             <p className="text-xs font-medium text-[#B42318] bg-[#FEF3F2] p-3 rounded-lg" role="alert">
-              {error}
+              {displayError}
             </p>
           )}
 

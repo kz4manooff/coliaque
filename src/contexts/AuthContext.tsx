@@ -4,19 +4,26 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import {
   browserLocalPersistence,
+  getRedirectResult,
   onAuthStateChanged,
   setPersistence,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   User,
 } from 'firebase/auth';
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
+  limit,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -24,7 +31,6 @@ import {
 } from 'firebase/firestore';
 import {
   auth,
-  BOOTSTRAPPED_ADMIN_EMAIL,
   db,
   googleProvider,
   handleFirestoreError,
@@ -38,7 +44,9 @@ interface AuthContextValue {
   authReady: boolean;
   isAdmin: boolean;
   adminCheckLoading: boolean;
-  signInWithGoogle: () => Promise<User>;
+  authError: string;
+  clearAuthError: () => void;
+  signInWithGoogle: () => Promise<User | null>;
   logout: () => Promise<void>;
   refreshAdminStatus: () => Promise<boolean>;
   refreshProfile: () => Promise<void>;
@@ -219,27 +227,35 @@ function syncUserProfile(user: User): Promise<UserProfileRecord | null> {
 async function checkIsUserAdmin(user: User | null): Promise<boolean> {
   if (!user || !user.emailVerified) return false;
   try {
-    // Primary source: Firebase Auth custom claim assigned by trusted backend
+    // 1. Primary source: Firebase Auth custom claim assigned by trusted backend
     const tokenResult = await user.getIdTokenResult();
     if (tokenResult.claims.admin === true) {
       return true;
     }
   } catch {
-    // Continue to server-enforced fallback checks
+    // Continue to Firestore security-rule-enforced checks
   }
-  if (user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
-    return true;
-  }
+
+  // 2. Check own allowlist document (allowed for owner or admin by Firestore rules)
   const path = `admins/${user.uid}`;
   try {
     const snap = await getDoc(doc(db, 'admins', user.uid));
-    return snap.exists();
-  } catch (error) {
-    // If permission denied checking own allowlist doc, treat as non-admin safely
-    if (error instanceof Error && error.message.toLowerCase().includes('permission')) {
-      return false;
+    if (snap.exists()) {
+      return true;
     }
-    handleFirestoreError(error, OperationType.GET, path);
+  } catch (error) {
+    if (error instanceof Error && !error.message.toLowerCase().includes('permission')) {
+      handleFirestoreError(error, OperationType.GET, path);
+    }
+  }
+
+  // 3. Server-enforced admin rule probe (covers bootstrapped admin in firestore.rules
+  //    without letting the frontend decide admin access via hardcoded email matching)
+  try {
+    await getDocs(query(collection(db, 'admins'), limit(1)));
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -249,6 +265,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminCheckLoading, setAdminCheckLoading] = useState(true);
+  const [authError, setAuthError] = useState('');
+  const inFlightLoginRef = useRef(false);
+  const initializedRef = useRef(false);
 
   const verifyAdmin = useCallback(async (u: User | null) => {
     setAdminCheckLoading(true);
@@ -262,40 +281,109 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+    let cancelled = false;
+
     // Ensure persistent login across browser refreshes
     void setPersistence(auth, browserLocalPersistence).catch(() => {
       // Fallback to default SDK persistence if storage is restricted
     });
 
+    // Complete any pending signInWithRedirect flow
+    void getRedirectResult(auth)
+      .then(async (result) => {
+        if (cancelled || !result?.user) return;
+        setAuthError('');
+        setUser(result.user);
+        const [syncedProfile] = await Promise.all([
+          syncUserProfile(result.user),
+          verifyAdmin(result.user),
+        ]);
+        if (!cancelled) {
+          setProfile(syncedProfile);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const msg = formatGoogleAuthError(err);
+        if (msg) {
+          setAuthError(msg);
+        }
+      });
+
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      if (cancelled) return;
       setUser(nextUser);
       if (nextUser) {
         const [syncedProfile] = await Promise.all([
           syncUserProfile(nextUser),
           verifyAdmin(nextUser),
         ]);
-        setProfile(syncedProfile);
+        if (!cancelled) {
+          setProfile(syncedProfile);
+        }
       } else {
         setProfile(null);
         setIsAdmin(false);
         setAdminCheckLoading(false);
       }
-      setAuthReady(true);
+      if (!cancelled) {
+        setAuthReady(true);
+      }
     });
-    return unsubscribe;
+
+    return () => {
+      cancelled = true;
+      initializedRef.current = false;
+      unsubscribe();
+    };
   }, [verifyAdmin]);
 
-  const signInWithGoogle = useCallback(async (): Promise<User> => {
-    const result = await signInWithPopup(auth, googleProvider);
-    const signedInUser = result.user;
-    setUser(signedInUser);
-    // Shares the same in-flight promise if onAuthStateChanged fired simultaneously
-    const [syncedProfile] = await Promise.all([
-      syncUserProfile(signedInUser),
-      verifyAdmin(signedInUser),
-    ]);
-    setProfile(syncedProfile);
-    return signedInUser;
+  const clearAuthError = useCallback(() => {
+    setAuthError('');
+  }, []);
+
+  const signInWithGoogle = useCallback(async (): Promise<User | null> => {
+    if (inFlightLoginRef.current) {
+      return null;
+    }
+    inFlightLoginRef.current = true;
+    setAuthError('');
+
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const signedInUser = result.user;
+      setUser(signedInUser);
+      // Shares the same in-flight promise if onAuthStateChanged fired simultaneously
+      const [syncedProfile] = await Promise.all([
+        syncUserProfile(signedInUser),
+        verifyAdmin(signedInUser),
+      ]);
+      setProfile(syncedProfile);
+      return signedInUser;
+    } catch (error) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code || '')
+          : '';
+      // Fall back to redirect only when popups are blocked or unsupported —
+      // never redirect on auth/unauthorized-domain (would loop back with same error).
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        await signInWithRedirect(auth, googleProvider);
+        return null;
+      }
+      const msg = formatGoogleAuthError(error);
+      if (msg) {
+        setAuthError(msg);
+      }
+      throw error;
+    } finally {
+      inFlightLoginRef.current = false;
+    }
   }, [verifyAdmin]);
 
   const logout = useCallback(async () => {
@@ -303,6 +391,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setProfile(null);
     setIsAdmin(false);
+    setAuthError('');
   }, []);
 
   const refreshAdminStatus = useCallback(async () => verifyAdmin(auth.currentUser), [verifyAdmin]);
@@ -328,6 +417,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authReady,
         isAdmin,
         adminCheckLoading,
+        authError,
+        clearAuthError,
         signInWithGoogle,
         logout,
         refreshAdminStatus,

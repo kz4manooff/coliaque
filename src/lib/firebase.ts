@@ -1,11 +1,18 @@
-import { initializeApp } from 'firebase/app';
+import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'darwinedarwine8@gmail.com';
-export const app = initializeApp(firebaseConfig);
+const requiredConfigKeys = ['apiKey', 'authDomain', 'projectId', 'appId'] as const;
+const missingKeys = requiredConfigKeys.filter((k) => !firebaseConfig[k]);
+if (missingKeys.length > 0) {
+  console.error(
+    `[Firebase Config] Missing required configuration fields: ${missingKeys.join(', ')}`
+  );
+}
+
+export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const storage = getStorage(app);

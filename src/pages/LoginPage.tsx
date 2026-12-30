@@ -17,7 +17,7 @@ export function LoginPage({
   redirectTo = 'compte',
   onNavigate,
 }: LoginPageProps) {
-  const { user, authReady, signInWithGoogle } = useAuth();
+  const { user, authReady, authError, clearAuthError, signInWithGoogle } = useAuth();
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState('');
 
@@ -29,10 +29,13 @@ export function LoginPage({
 
   const handleLogin = async () => {
     setError('');
+    clearAuthError();
     setSigningIn(true);
     try {
-      await signInWithGoogle();
-      onNavigate(redirectTo);
+      const signedIn = await signInWithGoogle();
+      if (signedIn) {
+        onNavigate(redirectTo);
+      }
     } catch (err) {
       const message = formatGoogleAuthError(err);
       if (message) {
@@ -42,6 +45,8 @@ export function LoginPage({
       setSigningIn(false);
     }
   };
+
+  const displayError = error || authError;
 
   if (!authReady) {
     return (
@@ -115,12 +120,12 @@ export function LoginPage({
               className="w-full"
             />
 
-            {error && (
+            {displayError && (
               <p
                 className="text-xs font-medium text-[#B42318] bg-[#FEF3F2] border border-[#FDA29B]/60 p-3 rounded-lg"
                 role="alert"
               >
-                {error}
+                {displayError}
               </p>
             )}
 
