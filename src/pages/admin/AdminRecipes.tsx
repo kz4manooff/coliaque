@@ -5,7 +5,10 @@ import {
   adminSaveRecipe,
   subscribeRecipes,
 } from '../../services/firestoreService';
-import { deleteStorageImageByUrl } from '../../services/storageService';
+import {
+  cleanupRemovedStorageImages,
+  deleteStorageImageByUrl,
+} from '../../services/storageService';
 import { Recipe } from '../../types';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { SingleImageUploader } from '../../components/admin/ImageUploader';
@@ -92,6 +95,7 @@ export function AdminRecipes({ onNotify }: AdminRecipesProps) {
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<RecipeFormState>(EMPTY_FORM);
+  const [initialImage, setInitialImage] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -111,11 +115,14 @@ export function AdminRecipes({ onNotify }: AdminRecipesProps) {
 
   const openCreate = () => {
     setForm(EMPTY_FORM);
+    setInitialImage('');
     setError('');
     setModalOpen(true);
   };
 
   const openEdit = (r: Recipe) => {
+    const img = r.imageUrl || r.image || '';
+    setInitialImage(img);
     setForm({
       id: r.id,
       title: r.title,
@@ -128,7 +135,7 @@ export function AdminRecipes({ onNotify }: AdminRecipesProps) {
       shortDescription: r.shortDescription,
       intro: r.intro || '',
       tip: r.tip || '',
-      image: r.imageUrl || r.image || '',
+      image: img,
       ingredientsText: ingredientsToText(r.ingredients),
       stepsText: stepsToText(r.steps),
       published: r.published !== false,
@@ -178,6 +185,9 @@ export function AdminRecipes({ onNotify }: AdminRecipesProps) {
         published: form.published,
         visualVariant: form.visualVariant,
       });
+      if (form.id) {
+        void cleanupRemovedStorageImages([initialImage], [form.image]);
+      }
       setModalOpen(false);
       onNotify('success', form.id ? 'Recette mise à jour.' : 'Nouvelle recette publiée.');
     } catch (err) {
@@ -192,7 +202,12 @@ export function AdminRecipes({ onNotify }: AdminRecipesProps) {
     setDeleting(true);
     try {
       await adminDeleteRecipe(deleteTarget.id);
-      if (deleteTarget.image) void deleteStorageImageByUrl(deleteTarget.image);
+      const urls = Array.from(
+        new Set([deleteTarget.imageUrl, deleteTarget.image].filter((u): u is string => Boolean(u)))
+      );
+      for (const u of urls) {
+        void deleteStorageImageByUrl(u);
+      }
       setDeleteTarget(null);
       onNotify('success', 'Recette supprimée.');
     } catch (err) {

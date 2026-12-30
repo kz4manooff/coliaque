@@ -4,7 +4,7 @@ import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-const requiredConfigKeys = ['apiKey', 'authDomain', 'projectId', 'appId'] as const;
+const requiredConfigKeys = ['apiKey', 'authDomain', 'projectId', 'appId', 'storageBucket'] as const;
 const missingKeys = requiredConfigKeys.filter((k) => !firebaseConfig[k]);
 if (missingKeys.length > 0) {
   console.error(
@@ -12,10 +12,13 @@ if (missingKeys.length > 0) {
   );
 }
 
+export const STORAGE_BUCKET = firebaseConfig.storageBucket?.trim() || '';
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-export const storage = getStorage(app);
+export const storage = STORAGE_BUCKET
+  ? getStorage(app, STORAGE_BUCKET.startsWith('gs://') ? STORAGE_BUCKET : `gs://${STORAGE_BUCKET}`)
+  : getStorage(app);
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

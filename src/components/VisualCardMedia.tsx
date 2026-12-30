@@ -207,17 +207,18 @@ function ProductIllustration({ product }: { product: Product }) {
 }
 
 export function ProductVisual({ product, className = '' }: ProductVisualProps) {
-  const [imgError, setImgError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const imgSrc = product.image || '';
 
-  if (product.image && !imgError) {
+  if (imgSrc && failedSrc !== imgSrc) {
     return (
       <div className={`relative overflow-hidden bg-[#EFECE3] ${className}`}>
         <img
-          src={product.image}
+          src={imgSrc}
           alt={product.name}
           referrerPolicy="no-referrer"
           loading="lazy"
-          onError={() => setImgError(true)}
+          onError={() => setFailedSrc(imgSrc)}
           className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
       </div>
@@ -237,17 +238,18 @@ interface RecipeVisualProps {
 }
 
 export function RecipeVisual({ recipe, className = '' }: RecipeVisualProps) {
-  const [imgError, setImgError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const imgSrc = recipe.image || '';
 
-  if (recipe.image && !imgError) {
+  if (imgSrc && failedSrc !== imgSrc) {
     return (
       <div className={`relative overflow-hidden bg-[#EFECE3] ${className}`}>
         <img
-          src={recipe.image}
+          src={imgSrc}
           alt={recipe.title}
           referrerPolicy="no-referrer"
           loading="lazy"
-          onError={() => setImgError(true)}
+          onError={() => setFailedSrc(imgSrc)}
           className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
       </div>

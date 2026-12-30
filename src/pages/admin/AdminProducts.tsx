@@ -15,7 +15,10 @@ import {
   subscribeAllProductsAdmin,
   subscribeCategories,
 } from '../../services/firestoreService';
-import { deleteStorageImageByUrl } from '../../services/storageService';
+import {
+  cleanupRemovedStorageImages,
+  deleteStorageImageByUrl,
+} from '../../services/storageService';
 import { CategoryRecord, Product } from '../../types';
 import { formatDH } from '../../utils/format';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
@@ -91,6 +94,7 @@ export function AdminProducts({ onNotify }: AdminProductsProps) {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
+  const [initialImages, setInitialImages] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -142,12 +146,14 @@ export function AdminProducts({ onNotify }: AdminProductsProps) {
 
   const openCreate = () => {
     setForm({ ...EMPTY_FORM, categories: [availableCategories[0] || 'Farines'] });
+    setInitialImages([]);
     setFormError('');
     setModalOpen(true);
   };
 
   const openEdit = (p: Product) => {
     const imgs = p.images && p.images.length > 0 ? p.images : p.image ? [p.image] : [];
+    setInitialImages(imgs);
     setForm({
       id: p.id,
       name: p.name,
@@ -255,6 +261,9 @@ export function AdminProducts({ onNotify }: AdminProductsProps) {
         images: form.images,
         visualVariant: form.visualVariant,
       });
+      if (form.id) {
+        void cleanupRemovedStorageImages(initialImages, form.images);
+      }
       setModalOpen(false);
       onNotify(
         'success',
@@ -274,7 +283,16 @@ export function AdminProducts({ onNotify }: AdminProductsProps) {
     setDeleting(true);
     try {
       await adminDeleteProduct(deleteTarget.id);
-      const urls = deleteTarget.images || (deleteTarget.image ? [deleteTarget.image] : []);
+      const urls = Array.from(
+        new Set(
+          [
+            deleteTarget.imageUrl,
+            deleteTarget.image,
+            ...(deleteTarget.gallery || []),
+            ...(deleteTarget.images || []),
+          ].filter((u): u is string => Boolean(u))
+        )
+      );
       for (const u of urls) {
         void deleteStorageImageByUrl(u);
       }
@@ -529,6 +547,7 @@ export function AdminProducts({ onNotify }: AdminProductsProps) {
             <form onSubmit={handleSave} className="overflow-y-auto p-6 space-y-5">
               <MultiImageUploader
                 folder="products"
+                subPath={form.id}
                 images={form.images}
                 onChange={(images) => setForm((prev) => ({ ...prev, images }))}
               />

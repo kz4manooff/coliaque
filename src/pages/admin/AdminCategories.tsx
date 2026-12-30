@@ -5,7 +5,10 @@ import {
   adminSaveCategory,
   subscribeCategories,
 } from '../../services/firestoreService';
-import { deleteStorageImageByUrl } from '../../services/storageService';
+import {
+  cleanupRemovedStorageImages,
+  deleteStorageImageByUrl,
+} from '../../services/storageService';
 import { CategoryRecord } from '../../types';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
 import { SingleImageUploader } from '../../components/admin/ImageUploader';
@@ -22,6 +25,7 @@ export function AdminCategories({ onNotify }: AdminCategoriesProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [image, setImage] = useState('');
+  const [initialImage, setInitialImage] = useState('');
   const [sortOrder, setSortOrder] = useState('0');
   const [published, setPublished] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -46,6 +50,7 @@ export function AdminCategories({ onNotify }: AdminCategoriesProps) {
     setName('');
     setDescription('');
     setImage('');
+    setInitialImage('');
     setSortOrder(String(categories.length));
     setPublished(true);
     setError('');
@@ -53,10 +58,12 @@ export function AdminCategories({ onNotify }: AdminCategoriesProps) {
   };
 
   const openEdit = (cat: CategoryRecord) => {
+    const img = cat.imageUrl || cat.image || '';
     setEditingId(cat.id);
     setName(cat.name);
     setDescription(cat.description || '');
-    setImage(cat.imageUrl || cat.image || '');
+    setImage(img);
+    setInitialImage(img);
     setSortOrder(String(cat.sortOrder ?? 0));
     setPublished(cat.published !== false);
     setError('');
@@ -81,6 +88,9 @@ export function AdminCategories({ onNotify }: AdminCategoriesProps) {
         published,
         sortOrder: Number(sortOrder) || 0,
       });
+      if (editingId) {
+        void cleanupRemovedStorageImages([initialImage], [image]);
+      }
       setModalOpen(false);
       onNotify(
         'success',
@@ -98,7 +108,12 @@ export function AdminCategories({ onNotify }: AdminCategoriesProps) {
     setDeleting(true);
     try {
       await adminDeleteCategory(deleteTarget.id);
-      if (deleteTarget.image) void deleteStorageImageByUrl(deleteTarget.image);
+      const urls = Array.from(
+        new Set([deleteTarget.imageUrl, deleteTarget.image].filter((u): u is string => Boolean(u)))
+      );
+      for (const u of urls) {
+        void deleteStorageImageByUrl(u);
+      }
       setDeleteTarget(null);
       onNotify('success', 'Catégorie supprimée.');
     } catch (err) {

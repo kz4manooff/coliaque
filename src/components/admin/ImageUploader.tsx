@@ -1,13 +1,13 @@
 import { ChangeEvent, useRef, useState } from 'react';
 import { Loader2, Trash2, Upload } from 'lucide-react';
 import {
-  deleteStorageImageByUrl,
   StorageFolder,
   uploadImageToStorage,
 } from '../../services/storageService';
 
 interface SingleImageUploaderProps {
   folder: StorageFolder;
+  subPath?: string;
   label: string;
   value: string;
   onChange: (url: string) => void;
@@ -16,6 +16,7 @@ interface SingleImageUploaderProps {
 
 export function SingleImageUploader({
   folder,
+  subPath,
   label,
   value,
   onChange,
@@ -25,6 +26,7 @@ export function SingleImageUploader({
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');
+  const [failedPreviewUrl, setFailedPreviewUrl] = useState<string | null>(null);
 
   const handleFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -34,10 +36,8 @@ export function SingleImageUploader({
     setProgress(0);
 
     try {
-      const uploaded = await uploadImageToStorage(folder, file, setProgress);
-      if (value && value !== uploaded.url) {
-        void deleteStorageImageByUrl(value);
-      }
+      const uploaded = await uploadImageToStorage(folder, file, setProgress, subPath);
+      setFailedPreviewUrl(null);
       onChange(uploaded.url);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur lors du téléversement.');
@@ -49,7 +49,7 @@ export function SingleImageUploader({
   };
 
   const handleRemove = () => {
-    if (value) void deleteStorageImageByUrl(value);
+    setFailedPreviewUrl(null);
     onChange('');
   };
 
@@ -62,11 +62,12 @@ export function SingleImageUploader({
 
       <div className="flex flex-col sm:flex-row gap-3 items-start">
         <div className="w-28 h-20 rounded-lg border border-[#07552F]/15 bg-[#F8F7F2] overflow-hidden shrink-0 flex items-center justify-center">
-          {value ? (
+          {value && failedPreviewUrl !== value ? (
             <img
               src={value}
               alt={label}
               referrerPolicy="no-referrer"
+              onError={() => setFailedPreviewUrl(value)}
               className="w-full h-full object-cover"
             />
           ) : (
@@ -114,28 +115,50 @@ export function SingleImageUploader({
             )}
           </div>
 
+          {uploading && (
+            <div className="w-full h-1.5 rounded-full bg-[#E6F0D7] overflow-hidden" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+              <div
+                className="h-full bg-[#78B943] transition-all duration-150"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          )}
+
           <input
             type="url"
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              setFailedPreviewUrl(null);
+              onChange(e.target.value);
+            }}
             placeholder="Ou collez une URL d’image directe (https://...)"
             className="w-full px-3 py-2 rounded-lg border border-[#07552F]/20 bg-[#F8F7F2] text-xs text-[#14221B] focus:outline-none focus:ring-2 focus:ring-[#78B943]"
           />
         </div>
       </div>
 
-      {error && <p className="text-xs font-medium text-[#B42318]">{error}</p>}
+      {error && (
+        <p className="text-xs font-medium text-[#B42318] bg-[#FEF3F2] border border-[#B42318]/20 rounded-lg px-3 py-2" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
 interface MultiImageUploaderProps {
   folder: StorageFolder;
+  subPath?: string;
   images: string[];
   onChange: (urls: string[]) => void;
 }
 
-export function MultiImageUploader({ folder, images, onChange }: MultiImageUploaderProps) {
+export function MultiImageUploader({
+  folder,
+  subPath,
+  images,
+  onChange,
+}: MultiImageUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -159,10 +182,15 @@ export function MultiImageUploader({ folder, images, onChange }: MultiImageUploa
       const toUpload = files.slice(0, remainingSlots);
       const uploadedUrls: string[] = [];
       for (let i = 0; i < toUpload.length; i++) {
-        const res = await uploadImageToStorage(folder, toUpload[i], (pct) => {
-          const globalPct = Math.round(((i + pct / 100) / toUpload.length) * 100);
-          setProgress(globalPct);
-        });
+        const res = await uploadImageToStorage(
+          folder,
+          toUpload[i],
+          (pct) => {
+            const globalPct = Math.round(((i + pct / 100) / toUpload.length) * 100);
+            setProgress(globalPct);
+          },
+          subPath
+        );
         uploadedUrls.push(res.url);
       }
       onChange([...images, ...uploadedUrls]);
@@ -176,8 +204,6 @@ export function MultiImageUploader({ folder, images, onChange }: MultiImageUploa
   };
 
   const removeImage = (idx: number) => {
-    const target = images[idx];
-    if (target) void deleteStorageImageByUrl(target);
     onChange(images.filter((_, i) => i !== idx));
   };
 
@@ -223,6 +249,15 @@ export function MultiImageUploader({ folder, images, onChange }: MultiImageUploa
         </div>
       </div>
 
+      {uploading && (
+        <div className="w-full h-1.5 rounded-full bg-[#E6F0D7] overflow-hidden" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+          <div
+            className="h-full bg-[#78B943] transition-all duration-150"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      )}
+
       {images.length > 0 ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {images.map((url, idx) => (
@@ -264,11 +299,19 @@ export function MultiImageUploader({ folder, images, onChange }: MultiImageUploa
         </div>
       ) : (
         <div className="rounded-xl border border-dashed border-[#07552F]/25 bg-[#F8F7F2] p-6 text-center text-xs text-[#4E6056]">
-          Aucune image importée. Ajoutez une ou plusieurs photos (stockées dans Firebase Storage sous <code className="text-[#07552F]">/products/</code>).
+          Aucune image importée. Ajoutez une ou plusieurs photos (stockées dans Firebase Storage sous{' '}
+          <code className="text-[#07552F]">
+            /{folder}/{subPath ? `${subPath}/` : ''}
+          </code>
+          ).
         </div>
       )}
 
-      {error && <p className="text-xs font-medium text-[#B42318]">{error}</p>}
+      {error && (
+        <p className="text-xs font-medium text-[#B42318] bg-[#FEF3F2] border border-[#B42318]/20 rounded-lg px-3 py-2" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

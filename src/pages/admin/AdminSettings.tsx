@@ -6,6 +6,7 @@ import {
   subscribeWebsiteSettings,
 } from '../../services/firestoreService';
 import { WebsiteSettings } from '../../types';
+import { cleanupRemovedStorageImages } from '../../services/storageService';
 import { SingleImageUploader } from '../../components/admin/ImageUploader';
 
 interface AdminSettingsProps {
@@ -14,12 +15,18 @@ interface AdminSettingsProps {
 
 export function AdminSettings({ onNotify }: AdminSettingsProps) {
   const [form, setForm] = useState<WebsiteSettings>(DEFAULT_WEBSITE_SETTINGS);
+  const [savedImages, setSavedImages] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const unsub = subscribeWebsiteSettings((settings) => {
       setForm(settings);
+      setSavedImages(
+        [settings.logoUrl || '', settings.heroImageUrl || '', settings.bannerImageUrl || ''].filter(
+          Boolean
+        )
+      );
       setLoading(false);
     });
     return unsub;
@@ -29,7 +36,14 @@ export function AdminSettings({ onNotify }: AdminSettingsProps) {
     e.preventDefault();
     setSaving(true);
     try {
+      const nextImages = [
+        form.logoUrl || '',
+        form.heroImageUrl || '',
+        form.bannerImageUrl || '',
+      ].filter(Boolean);
       await adminSaveWebsiteSettings(form);
+      void cleanupRemovedStorageImages(savedImages, nextImages);
+      setSavedImages(nextImages);
       onNotify(
         'success',
         'Contenus du site mis à jour et visibles immédiatement sur Coliaque.ma.'

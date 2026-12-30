@@ -8,7 +8,7 @@ service firebase.storage {
     function isBootstrappedAdmin() {
       return isSignedIn()
         && request.auth.token.email_verified == true
-        && request.auth.token.email == 'darwinedarwine8@gmail.com';
+        && request.auth.token.email.lower() == 'darwinedarwine8@gmail.com';
     }
 
     function isAdmin() {
@@ -21,7 +21,8 @@ service firebase.storage {
 
     function isValidImageUpload() {
       return request.resource != null
-        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|jpg|png|webp|avif)');
     }
 
@@ -31,6 +32,12 @@ service firebase.storage {
     }
 
     match /products/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidImageUpload();
+      allow delete: if isAdmin();
+    }
+
+    match /products/{productId}/{fileName} {
       allow read: if true;
       allow create, update: if isAdmin() && isValidImageUpload();
       allow delete: if isAdmin();
@@ -61,7 +68,7 @@ service firebase.storage {
     }
 
     match /users/{userId}/{fileName} {
-      allow read: if true;
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
       allow create, update: if isSignedIn() && request.auth.uid == userId && isValidImageUpload();
       allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
     }
