@@ -74,7 +74,20 @@ export function formatGoogleAuthError(error: unknown): string {
     return 'Problème de connexion réseau. Vérifiez votre accès Internet puis réessayez.';
   }
   if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
-    return 'Ce domaine n’est pas encore autorisé dans Firebase Authentication. Contactez l’administrateur.';
+    const hostname =
+      typeof window !== 'undefined' && window.location.hostname
+        ? window.location.hostname
+        : 'ce domaine';
+    const projectId = auth.app.options.projectId || '';
+    console.error('[Firebase Auth] Unauthorized domain:', {
+      code,
+      hostname,
+      projectId,
+      authDomain: auth.app.options.authDomain,
+    });
+    return projectId
+      ? `Le domaine « ${hostname} » n’est pas autorisé dans Firebase Authentication pour le projet « ${projectId} ». Ajoutez-le dans Firebase Console → Authentication → Settings → Authorized domains.`
+      : `Le domaine « ${hostname} » n’est pas autorisé dans Firebase Authentication. Ajoutez-le dans Firebase Console → Authentication → Settings → Authorized domains.`;
   }
   if (code === 'auth/account-exists-with-different-credential') {
     return 'Un compte existe déjà avec cette adresse e-mail. Connectez-vous avec Google.';
