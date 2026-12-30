@@ -1,0 +1,6 @@
+{
+  "name": "Coliaque.ma — Le sans gluten, autrement !",
+  "description": "Plateforme marocaine dédiée au sans gluten : boutique en ligne livrée partout au Maroc, recettes sans gluten et annuaire médical spécialisé maladie cœliaque.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

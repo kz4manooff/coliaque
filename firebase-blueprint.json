@@ -1,0 +1,287 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Google user profile record (private PII isolated to owner or admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "phoneNumber": { "type": "string", "maxLength": 30 },
+        "addresses": { "type": "array" },
+        "preferences": { "type": "object" },
+        "role": { "type": "string", "enum": ["customer"] },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "lastLoginAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "accountStatus", "createdAt", "lastLoginAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-side administrator allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Gluten-free store product managed by administrators and publicly readable when published.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "weight": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "price": { "type": "number" },
+        "compareAtPrice": { "type": "number" },
+        "stock": { "type": "number" },
+        "sku": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 80 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "categories": { "type": "array" },
+        "tags": { "type": "array" },
+        "featured": { "type": "boolean" },
+        "isNew": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "inStock": { "type": "boolean" },
+        "shortDescription": { "type": "string", "maxLength": 400 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "ingredients": { "type": "string", "maxLength": 2000 },
+        "allergens": { "type": "string", "maxLength": 1000 },
+        "usageTips": { "type": "string", "maxLength": 1500 },
+        "origin": { "type": "string", "maxLength": 120 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "image": { "type": "string", "maxLength": 1000 },
+        "gallery": { "type": "array" },
+        "images": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "brand", "weight", "price", "stock", "categories", "featured", "published", "active", "inStock", "shortDescription", "description", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Shop product category with optional Storage image URL and publish flag.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 400 },
+        "image": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "published": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "createdAt", "updatedAt"]
+    },
+    "Recipe": {
+      "title": "Recipe",
+      "description": "Gluten-free recipe with ingredients, step-by-step instructions, and publish flag.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Petit-déjeuner", "Pâtisserie", "Boulangerie", "Plats salés"] },
+        "prepTime": { "type": "string", "maxLength": 40 },
+        "cookTime": { "type": "string", "maxLength": 40 },
+        "totalTime": { "type": "string", "maxLength": 40 },
+        "preparationTime": { "type": "string", "maxLength": 40 },
+        "cookingTime": { "type": "string", "maxLength": 40 },
+        "difficulty": { "type": "string", "enum": ["Facile", "Intermédiaire", "Avancé"] },
+        "baseServings": { "type": "number" },
+        "shortDescription": { "type": "string", "maxLength": 400 },
+        "description": { "type": "string", "maxLength": 400 },
+        "intro": { "type": "string", "maxLength": 2000 },
+        "content": { "type": "string", "maxLength": 4000 },
+        "ingredients": { "type": "array" },
+        "steps": { "type": "array" },
+        "instructions": { "type": "array" },
+        "tip": { "type": "string", "maxLength": 1000 },
+        "relatedProductIds": { "type": "array" },
+        "image": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "category", "prepTime", "cookTime", "totalTime", "difficulty", "baseServings", "shortDescription", "ingredients", "steps", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Cash-on-delivery order with customer details, payment and fulfillment statuses.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "minLength": 5, "maxLength": 40, "pattern": "^CLQ-[0-9]{4}-[0-9A-Z]{4,8}$" },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "customerPhone": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 180 },
+        "customerEmail": { "type": "string", "maxLength": 180 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "shippingAddress": { "type": "string", "maxLength": 600 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "paymentMethod": { "type": "string", "enum": ["Paiement à la livraison"] },
+        "paymentStatus": { "type": "string", "enum": ["en_attente", "paye", "echoue", "rembourse"] },
+        "orderStatus": { "type": "string", "enum": ["en_attente", "confirmee", "expediee", "livree", "annulee"] },
+        "subtotal": { "type": "number" },
+        "shippingFee": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "total": { "type": "number" },
+        "estimatedWindow": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["en_attente", "confirmee", "expediee", "livree", "annulee"] },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderCode", "customerName", "phone", "city", "address", "paymentMethod", "subtotal", "shippingFee", "total", "status", "items", "createdAt", "updatedAt"]
+    },
+    "Cart": {
+      "title": "Cart",
+      "description": "Authenticated user shopping cart synchronized with Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "items": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "items", "updatedAt"]
+    },
+    "Wishlist": {
+      "title": "Wishlist",
+      "description": "Authenticated user wishlist storing saved product IDs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "productIds", "createdAt", "updatedAt"]
+    },
+    "Address": {
+      "title": "Address",
+      "description": "Saved customer delivery address isolated strictly to owner or admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phoneNumber": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "postalCode": { "type": "string", "maxLength": 20 },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "phoneNumber", "city", "address", "isDefault", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Product review with ownership check and admin moderation status.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 3, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "userId", "userName", "rating", "comment", "status", "createdAt", "updatedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Customer support message submitted from Delivery/Contact page (admin-only reads).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "subject": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["nouveau", "lu", "traite"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "message", "status", "createdAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Append-only audit trail for administrative mutations.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "action", "targetCollection", "targetId", "timestamp"]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Global storefront content and configuration reused at /website_settings/main.",
+      "type": "object",
+      "properties": {
+        "websiteName": { "type": "string", "maxLength": 100 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "heroTitle": { "type": "string", "maxLength": 160 },
+        "heroSubtitle": { "type": "string", "maxLength": 160 },
+        "heroDescription": { "type": "string", "maxLength": 800 },
+        "heroImageUrl": { "type": "string", "maxLength": 1000 },
+        "bannerText": { "type": "string", "maxLength": 300 },
+        "bannerEnabled": { "type": "boolean" },
+        "bannerImageUrl": { "type": "string", "maxLength": 1000 },
+        "aboutTitle": { "type": "string", "maxLength": 160 },
+        "aboutHistory": { "type": "string", "maxLength": 3000 },
+        "aboutMission": { "type": "string", "maxLength": 3000 },
+        "contactEmail": { "type": "string", "maxLength": 180 },
+        "contactPhone": { "type": "string", "maxLength": 80 },
+        "phoneNumber": { "type": "string", "maxLength": 80 },
+        "whatsApp": { "type": "string", "maxLength": 80 },
+        "contactHours": { "type": "string", "maxLength": 120 },
+        "contactLocation": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 300 },
+        "deliveryIntro": { "type": "string", "maxLength": 1000 },
+        "freeShippingThreshold": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 16 },
+        "socialLinks": { "type": "object" },
+        "catalogSeeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Authenticated user profiles isolated to owner or admin." },
+    "/admins/{adminUid}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Administrator allowlist checked by security rules." },
+    "/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Publicly readable published products; admin-only writes." },
+    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/Category" }, "description": "Publicly readable published categories; admin-only writes." },
+    "/recipes/{recipeId}": { "schema": { "$ref": "#/entities/Recipe" }, "description": "Publicly readable published recipes; admin-only writes." },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Orders submitted via checkout; readable by admin or owning signed-in user; status updates admin-only." },
+    "/carts/{userId}": { "schema": { "$ref": "#/entities/Cart" }, "description": "Synchronized cart per authenticated user." },
+    "/wishlists/{userId}": { "schema": { "$ref": "#/entities/Wishlist" }, "description": "Wishlist product IDs per authenticated user." },
+    "/addresses/{addressId}": { "schema": { "$ref": "#/entities/Address" }, "description": "Saved delivery addresses owned by authenticated user." },
+    "/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Review" }, "description": "Product reviews (public approved, owner pending/own, admin moderation)." },
+    "/contactMessages/{messageId}": { "schema": { "$ref": "#/entities/ContactMessage" }, "description": "Customer contact submissions (admin-only reads)." },
+    "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminLog" }, "description": "Append-only admin activity logs." },
+    "/website_settings/{docId}": { "schema": { "$ref": "#/entities/WebsiteSettings" }, "description": "Publicly readable site configuration; admin-only writes." }
+  }
+}
